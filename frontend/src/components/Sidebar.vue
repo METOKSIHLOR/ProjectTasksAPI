@@ -5,7 +5,7 @@ import {clearCurrentUser, currentUser} from '../store/auth_store.js';
 import ModalWindow from './ModalWindow.vue';
 import BaseForm from './BaseForm.vue';
 import {alertError, alertInfo, alertSuccess, parseApiError} from '../store/alert_store.js';
-import {apiAcceptInvite, apiDeclineInvite, getUserInvites, logoutUser, updateCurrentUserName} from '../api/api.js';
+import {apiAcceptInvite, apiDeclineInvite, getUserInvites, logoutUser, updateCurrentUserEmail, updateCurrentUserName} from '../api/api.js';
 import BaseButton from "./BaseButton.vue";
 import BaseCard from "./BaseCard.vue";
 import BaseLoader from "./BaseLoader.vue";
@@ -43,14 +43,32 @@ const EditNameSchema = yup.object({
       .max(25, 'Comment must be at most 25 characters')
       .required('Name is required')
 })
+const EditEmailForm = [
+  {
+    name: 'newEmail',
+    label: 'New Email',
+    type: 'email',
+    placeholder: 'Enter your new email',
+    value: ''
+  }
+];
+const EditEmailSchema = yup.object({
+  newEmail: yup
+      .string()
+      .email('Please enter a valid email')
+      .required('Email is required')
+})
 
 /* modal state */
 const showInvites = ref(false)
 const showChangeName = ref(false)
+const showChangeEmail = ref(false)
 
 const invitesLoading = ref(false)
 const invites = ref([])
 let socket = null
+let sessionExpireTimer = null
+let sessionLogoutStarted = false
 
 async function loadInvites() {
   showInvites.value = true
@@ -121,11 +139,32 @@ async function submitNameChange({ data, onSuccess, onError }) {
 
 // Выход из системы
 async function handleLogout() {
+  if (sessionLogoutStarted) return
+  sessionLogoutStarted = true
+
   try {
     await logoutUser();
     clearCurrentUser();
     await router.push('/login');
   } catch (err) {
+    sessionLogoutStarted = false
+    const { title, message } = parseApiError(err);
+    alertError(title, message);
+  }
+}
+
+async function submitEmailChange({ data, onSuccess, onError }) {
+  const newEmail = data.newEmail.trim();
+
+  try {
+    await updateCurrentUserEmail(newEmail);
+    onSuccess()
+    currentUser.value.email = newEmail;
+    showChangeEmail.value = false;
+    alertSuccess('Success', `Email changed to ${newEmail}`);
+  }
+  catch (err) {
+    onError()
     const { title, message } = parseApiError(err);
     alertError(title, message);
   }
@@ -149,6 +188,24 @@ function WS_loadInvites(msg) {
   refreshInvites()
 }
 
+function handleSessionExpireWarning(msg) {
+  const secondsRemain = Number(msg?.seconds_remain)
+  if (!Number.isFinite(secondsRemain) || secondsRemain <= 0) return
+
+  alertInfo(
+      'Attention!',
+      `Your session will expire in ${secondsRemain} seconds`
+  )
+
+  if (sessionExpireTimer) {
+    clearTimeout(sessionExpireTimer)
+  }
+
+  sessionExpireTimer = setTimeout(() => {
+    handleLogout()
+  }, secondsRemain * 1000)
+}
+
 async function handleUserMessage(event) {
   try {
     const msg = JSON.parse(event.data)
@@ -156,6 +213,10 @@ async function handleUserMessage(event) {
     switch (msg?.type) {
       case 'invite_create':
         WS_loadInvites(msg)
+        break
+
+      case 'session_expire_warning':
+        handleSessionExpireWarning(msg)
         break
     }
   } catch (e) {
@@ -176,6 +237,9 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   socket?.removeEventListener('message', handleUserMessage)
+  if (sessionExpireTimer) {
+    clearTimeout(sessionExpireTimer)
+  }
 })
 </script>
 
@@ -192,7 +256,7 @@ onBeforeUnmount(() => {
       <div class="drawer-content">
         <button class="drawer-item" :class="invites.length ? 'drawer-invite' : ''" @click="closeMenu(); loadInvites()">+ Invites</button>
         <button class="drawer-item" @click="showChangeName = true; closeMenu()">✎ Change Name</button>
-        <button class="drawer-item">✎ {{ currentUser?.email }}</button>
+        <button class="drawer-item" @click="showChangeEmail = true; closeMenu()">✎ {{ currentUser?.email }}</button>
         <button class="drawer-item">✎ Change Password</button>
         <button class="drawer-item" @click="router.push('/settings'); closeMenu()">⛭ Settings</button>
         <button class="drawer-item logout" @click="handleLogout">🠈 Log Out</button>
@@ -207,6 +271,17 @@ onBeforeUnmount(() => {
           :fields="EditNameForm"
           :schema="EditNameSchema"
           @submit="submitNameChange"
+          submitText="Confirm"
+      />
+    </ModalWindow>
+
+    <ModalWindow v-if="showChangeEmail" @close="showChangeEmail=false">
+      <h3 class="modal-title">Change your email, <span style="color: var(--color-primary)">{{currentUser.email}}</span></h3>
+
+      <BaseForm
+          :fields="EditEmailForm"
+          :schema="EditEmailSchema"
+          @submit="submitEmailChange"
           submitText="Confirm"
       />
     </ModalWindow>

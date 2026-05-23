@@ -31,6 +31,7 @@ export const loginUser=(email,password)=>r(api.post('/users/auth/login',{email,p
 export const logoutUser=()=>r(api.post('/users/auth/logout'))
 export const getCurrentUser=()=>r(api.get('/users/me'))
 export const updateCurrentUserName = name => r(api.patch('/users/me', { name }))
+export const updateCurrentUserEmail = email => r(api.patch('/users/me', { email }))
 
 // USER SETTINGS
 export const saveUserSettings = (settings) => r(api.put('/users/settings', settings));  // PUT запрос на сохранение настроек

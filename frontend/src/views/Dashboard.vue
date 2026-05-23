@@ -128,6 +128,20 @@ function handleProjectUpdateMessage(msg) {
   )
 }
 
+function handleProjectDeleteMessage(msg) {
+  if (msg.origin_connection_id === getConnectionId()) return
+
+  const project = projects.value.find(project => project.id === msg.project_id)
+  if (!project) return
+
+  projects.value = projects.value.filter(project => project.id !== msg.project_id)
+
+  alertInfo(
+      'Attention!',
+      `Project "${project.name}" was deleted`
+  )
+}
+
 async function handleDashboardMessage(event) {
   try {
     const msg = JSON.parse(event.data)
@@ -135,6 +149,10 @@ async function handleDashboardMessage(event) {
     switch (msg?.type) {
       case 'project_update':
         handleProjectUpdateMessage(msg)
+        break
+
+      case 'project_delete':
+        handleProjectDeleteMessage(msg)
         break
 
       case 'member_kicked':
