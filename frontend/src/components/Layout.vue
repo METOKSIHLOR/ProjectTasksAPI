@@ -149,9 +149,7 @@ defineExpose({
       <span class="frontend-name">ImmortalTrap</span>
       <span class="footer-separator">•</span>
       <span class="footer-label">Backend by</span>
-      <span class="backend-name">ТЕРПИЛА</span>
-      <span class="footer-separator">•</span>
-      <span class="footer-label">AVE TONNA</span>
+      <span class="backend-name">METOKS</span>
     </footer>
 
   </div>
