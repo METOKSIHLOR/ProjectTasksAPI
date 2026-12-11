@@ -15,6 +15,7 @@ from src.api.schemas.user_schemas import (
     UserCredsSchema, UpdateUserSchema, UserSettingsResponseSchema, UpdateUserSettingsSchema, UserInvitesInfoSchema,
     UserInvitesUpdateSchema, UserResponseWithRelationsSchema,
 )
+from src.docs.user import UserDocumentation
 from src.services.user_services import UserServices
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -23,13 +24,11 @@ router = APIRouter(prefix="/users", tags=["users"])
 @router.post(
     "/registration",
     response_model=UserResponseSchema,
-    summary="Зарегистрировать нового пользователя",
-    responses={409: {"description": "Такая почта уже занята"}},
+    **UserDocumentation.user_registration
 )
 async def user_registration(
     user: UserRegistrationSchema, session: AsyncSession = Depends(get_session)
 ):
-    """Добавление нового пользователя в бд"""
     service = UserServices(session)
     user = await service.register(user)  # добавляем пользователя
     return user
@@ -37,8 +36,7 @@ async def user_registration(
 
 @router.post(
     "/auth/login",
-    summary="Залогинить пользователя",
-    responses={401: {"description": "Неверный логин или пароль"}},
+    **UserDocumentation.user_login
 )
 async def user_login(
     user: UserCredsSchema,
@@ -64,8 +62,7 @@ async def user_login(
 
 @router.post(
     "/auth/logout",
-    summary="Разлогинить пользователя",
-    responses={401: {"description": "Пользователь не авторизован"}},
+    **UserDocumentation.user_logout
 )
 async def user_logout(response: Response, session_id=Cookie(None)):
     """Разлогин пользователя и удаление его сессии из хранилища и куков"""
@@ -82,10 +79,7 @@ async def user_logout(response: Response, session_id=Cookie(None)):
 
 @router.get(
     "/me",
-    summary="Получить профиль пользователя",
-    responses={
-        401: {"description": "Пользователь не авторизован"},
-    },
+    **UserDocumentation.get_user_profile
 )
 async def get_user_profile(
     user_id: UUID = Depends(get_current_user),
@@ -97,10 +91,8 @@ async def get_user_profile(
     return user
 
 @router.get("/invites",
-            summary="Получение приглашений пользователя",
-            responses={
-                401: {"description": "Пользователь не авторизован"},
-            })
+            **UserDocumentation.get_user_invites
+            )
 async def get_user_invites(session: AsyncSession = Depends(get_session),
                            user_id: UUID = Depends(get_current_user)) -> List[UserInvitesInfoSchema]:
     """Ручка возвращает все приглашения пользователя, которые в данный момент ожидают рассмотрения"""
@@ -109,11 +101,7 @@ async def get_user_invites(session: AsyncSession = Depends(get_session),
     return invites
 
 @router.delete("/invites/{invite_id}",
-              summary="Изменить статус приглашения",
-              responses={
-                  401: {"description": "Пользователь не авторизован"},
-                  404: {"description": "Приглашение не найдено"}
-              })
+               **UserDocumentation.invite_solution)
 async def invite_solution(invite_id: UUID,
                                solution: UserInvitesUpdateSchema,
                                user_id: UUID = Depends(get_current_user),
@@ -126,11 +114,8 @@ async def invite_solution(invite_id: UUID,
     return {"success": True}
 
 
-@router.patch("/me", summary="Обновить данные пользователя",
-              responses={
-                  401: {"description": "Пользователь не авторизован"},
-                  409: {"description": "Такая почта уже занята"}
-              })
+@router.patch("/me",
+              **UserDocumentation.update_user_profile)
 async def update_user_profile(
     update: UpdateUserSchema,
     user_id: UUID = Depends(get_current_user),
@@ -141,7 +126,7 @@ async def update_user_profile(
     await service.update_user_profile(user_id=user_id, new_details=update)
     return {"success": True}
 
-@router.put("/settings", summary="Обновить настройки пользователя",)
+@router.put("/settings", **UserDocumentation.update_user_settings)
 async def update_user_settings(new_settings: UpdateUserSettingsSchema,
                                user_id: UUID = Depends(get_current_user),
                                session: AsyncSession = Depends(get_session),

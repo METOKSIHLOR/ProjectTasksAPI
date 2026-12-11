@@ -1,18 +1,17 @@
 from typing import List
 
-from django.conf import Settings
 from fastapi.params import Cookie
 
 from src.api.authorization.hash import hash_password, verify_password
 from src.api.websockets.utils import manager
 from src.core.exceptions.users_exceptions import ConflictEmailException, InvalidUserCredentialsException, \
-    UserNotFoundException, UserNotAuthorizedException, UserInviteNotFoundException, ConflictInviteException, \
+    UserNotFoundException, UserInviteNotFoundException, ConflictInviteException, \
     UserNotAuthenticatedException
 
 from src.api.schemas.user_schemas import UserRegistrationSchema, UserCredsSchema, UpdateUserSettingsSchema, \
     UserSettingsResponseSchema, UpdateUserSchema, UserInvitesInfoSchema, UserInvitesUpdateSchema, \
-    UserResponseWithRelationsSchema, UserSettingsSchema, SettingsSchema
-from src.db.models import User, UserSettings, UserInvite, ProjectMember
+    UserResponseWithRelationsSchema, SettingsSchema
+from src.db.models import User, UserInvite, ProjectMember
 from src.db.redis_storage import storage
 from src.db.repositories.project_repo import ProjectRepository
 from src.db.repositories.user_repo import UserRepository

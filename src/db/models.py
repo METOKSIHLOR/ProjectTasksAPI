@@ -3,10 +3,9 @@ from typing import Literal, get_args
 
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import DeclarativeBase, Mapped, validates, mapped_column, relationship, backref
-from sqlalchemy.dialects.postgresql import UUID as PGUUID, JSONB
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 import uuid
 
-from sqlalchemy.types import JSON
 
 AllowedTaskStatus = Literal["todo", "in_progress", "done"]
 AllowedRoles = Literal['owner', 'member']
