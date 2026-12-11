@@ -10,7 +10,7 @@
 ![Redis](https://img.shields.io/badge/Redis-DC382D?logo=redis&logoColor=white)
 ![Nginx](https://img.shields.io/badge/Nginx-009639?logo=nginx&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
-![Coverage](https://img.shields.io/badge/coverage-89%25-brightgreen)
+![Coverage](https://img.shields.io/badge/coverage-75%25-brightgreen)
 
 </div>
 
@@ -853,7 +853,7 @@ pytest --cov=src --cov-report=html
 htmlcov/index.html
 ```
 
-> Покрытие кода тестами на момент предыдущего замера составляло **89%**.
+> Покрытие кода тестами на момент предыдущего замера составляло **75%**.
 
 ---
 

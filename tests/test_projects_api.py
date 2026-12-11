@@ -1,6 +1,6 @@
 import pytest
 
-from tests.helpers import login_user, register_user
+from tests.helpers import login_user, register_user, add_member
 
 
 @pytest.mark.asyncio
@@ -52,21 +52,14 @@ async def test_update_project_name_happy_path(owner_client, owner_project_id):
 
 
 @pytest.mark.asyncio
-async def test_add_member_and_member_can_view_project(test_client, owner_project_id):
-    # owner session
+async def test_add_member_and_member_can_view_project(test_client, db_sessionmaker):
     await register_user(test_client, "Owner", "owner2@example.com")
     await login_user(test_client, "owner2@example.com")
-    create_project = await test_client.post("/projects", json={"name": "Team project"})
-    project_id = create_project.json()["id"]
+    project_id = (await test_client.post("/projects", json={"name": "Team project"})).json()["id"]
 
     await register_user(test_client, "Member", "member2@example.com")
-    add_member = await test_client.post(
-        f"/projects/{project_id}/members", json={"email": "member2@example.com"}
-    )
+    await add_member(test_client, db_sessionmaker, project_id, "member2@example.com")
 
-    assert add_member.status_code == 200
-
-    # member session
     await test_client.post("/users/auth/logout")
     await login_user(test_client, "member2@example.com")
     project_details = await test_client.get(f"/projects/{project_id}")
@@ -74,7 +67,21 @@ async def test_add_member_and_member_can_view_project(test_client, owner_project
     assert project_details.status_code == 200
     assert project_details.json()["name"] == "Team project"
 
+@pytest.mark.asyncio
+async def test_invited_but_not_accepted_user_has_no_access(test_client):
+    await register_user(test_client, "Owner", "owner_invite@example.com")
+    await login_user(test_client, "owner_invite@example.com")
+    project_id = (await test_client.post("/projects", json={"name": "Invite only"})).json()["id"]
+    await register_user(test_client, "Invited", "invited@example.com")
+    invite = await test_client.post(f"/projects/{project_id}/members", json={"email": "invited@example.com"})
 
+    await test_client.post("/users/auth/logout")
+    await login_user(test_client, "invited@example.com")
+    response = await test_client.get(f"/projects/{project_id}")
+
+    assert invite.status_code == 200
+    assert response.status_code == 403
+    
 @pytest.mark.asyncio
 async def test_add_member_duplicate_returns_409(test_client):
     await register_user(test_client, "Owner", "owner3@example.com")

@@ -36,11 +36,14 @@ async def update_comment(project_id: UUID,
                           task_id: UUID,
                           comment_id: UUID,
                           update: CommentUpdateSchema,
+                          x_connection_id: str | None = Header(None),
                           user_id: UUID = Depends(get_current_user),
                           session = Depends(get_session)):
     """Обновляет данные о комментарии, если пользователь является его автором и комментарий находится в указанной таске и группе"""
     service = CommentsServices(session)
-    await service.update_comment(project_id=project_id, user_id=user_id, text=update.text, comment_id=comment_id, task_id=task_id)
+    await service.update_comment(project_id=project_id, user_id=user_id,
+                                 text=update.text, comment_id=comment_id, task_id=task_id,
+                                 connection_id=x_connection_id)
     return {"success": True}
 
 @router.delete("/comments/{comment_id}", **CommentsDocumentation.delete_comment,)

@@ -1,11 +1,14 @@
 import os
 from collections.abc import AsyncGenerator
+from unittest.mock import AsyncMock
 
 import httpx
+import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 import uuid
 
+from src.api.websockets.utils import manager
 from src.db.redis_storage import storage
 from tests.helpers import login_user, register_user
 
@@ -107,3 +110,7 @@ async def owner_task_id(owner_client: httpx.AsyncClient, owner_project_id: uuid.
     )
     assert response.status_code == 200
     return response.json()["id"]
+
+@pytest.fixture(autouse=True)
+def mock_ws_manager(monkeypatch):
+    monkeypatch.setattr(manager, "send_to_room", AsyncMock())

@@ -12,7 +12,7 @@ from src.core.exceptions.users_exceptions import (
 from src.api.schemas.comments_schemas import CreateCommentSchema
 from src.api.schemas.project_schemas import CreateProjectSchema
 from src.api.schemas.tasks_schemas import CreateTaskSchema, UpdateTaskSchema
-from src.api.schemas.user_schemas import UserCredsSchema, UserRegistrationSchema
+from src.api.schemas.user_schemas import UserCredsSchema, UserRegistrationSchema, UserInvitesUpdateSchema
 from src.db.models import User
 from src.db.redis_storage import storage
 from src.db.repositories.user_repo import UserRepository
@@ -35,6 +35,16 @@ class _FakeStorage:
     async def delete(self, key: str):
         self.data.pop(key, None)
 
+async def _add_member(session, project_id, member):
+    invite = await ProjectServices(session).send_member_invite(
+        member_email=member.email, project_id=project_id, connection_id=None
+    )
+    await UserServices(session).accept_or_deny_invite(
+        user_id=member.id,
+        invite_id=invite.id,
+        solution=UserInvitesUpdateSchema(status="accepted"),
+        connection_id=None,
+    )
 
 @pytest.mark.asyncio
 async def test_user_service_register_and_auth(db_sessionmaker, monkeypatch):
@@ -97,7 +107,7 @@ async def test_project_service_remove_self_forbidden(db_sessionmaker):
 
         project_service = ProjectServices(session)
         project = await project_service.create_new_project(
-            CreateProjectSchema(name="Service project"), owner.id
+            CreateProjectSchema(name="Service project"), owner.id, connection_id=None
         )
 
         with pytest.raises(ProjectDeleteConflictException):
@@ -105,7 +115,9 @@ async def test_project_service_remove_self_forbidden(db_sessionmaker):
                 project_id=project.id,
                 member_email="owner_service@example.com",
                 user_id=owner.id,
+                connection_id=None,
             )
+
 
 
 @pytest.mark.asyncio
@@ -120,9 +132,8 @@ async def test_tasks_service_not_found_and_assignee_not_found(db_sessionmaker):
         )
         await user_repo.commit()
 
-        project_service = ProjectServices(session)
-        project = await project_service.create_new_project(
-            CreateProjectSchema(name="Tasks service"), owner.id
+        project = await ProjectServices(session).create_new_project(
+            CreateProjectSchema(name="Tasks service"), owner.id, connection_id=None
         )
 
         tasks_service = TasksService(session)
@@ -134,11 +145,8 @@ async def test_tasks_service_not_found_and_assignee_not_found(db_sessionmaker):
         with pytest.raises(ProjectMemberNotFoundException):
             await tasks_service.create_task(
                 project_id=project.id,
-                task=CreateTaskSchema(
-                    title="Task",
-                    description="Desc",
-                    assignee_email=alien.email,
-                ),
+                task=CreateTaskSchema(title="Task", description="Desc", assignee_email=alien.email),
+                connection_id=None,
             )
 
 
@@ -153,18 +161,15 @@ async def test_comments_service_forbidden_update_and_not_found(db_sessionmaker):
             UserRegistrationSchema(name="Member", email="member_comments_service@example.com", password="secret123")
         )
 
-        project_service = ProjectServices(session)
-        project = await project_service.create_new_project(CreateProjectSchema(name="Comments service"), owner.id)
-        await project_service.send_member_invite(member_email=member.email, project_id=project.id)
+        project = await ProjectServices(session).create_new_project(
+            CreateProjectSchema(name="Comments service"), owner.id, connection_id=None
+        )
+        await _add_member(session, project.id, member)
 
-        tasks_service = TasksService(session)
-        task = await tasks_service.create_task(
+        task = await TasksService(session).create_task(
             project_id=project.id,
-            task=CreateTaskSchema(
-                title="Task",
-                description="Desc",
-                assignee_email=owner.email,
-            ),
+            task=CreateTaskSchema(title="Task", description="Desc", assignee_email=owner.email),
+            connection_id=None,
         )
 
         comments_service = CommentsServices(session)
@@ -173,6 +178,7 @@ async def test_comments_service_forbidden_update_and_not_found(db_sessionmaker):
             task_id=task.id,
             author_id=owner.id,
             comment=CreateCommentSchema(text="Comment", replied_to=None),
+            connection_id=None,
         )
 
         with pytest.raises(UserNotAuthenticatedException):
@@ -182,13 +188,12 @@ async def test_comments_service_forbidden_update_and_not_found(db_sessionmaker):
                 task_id=task.id,
                 user_id=member.id,
                 text="new text",
+                connection_id=None,
             )
 
         with pytest.raises(CommentNotFoundException):
             await comments_service.get_comment_belong_to_task(
-                comment_id=project.id,
-                task_id=task.id,
-                project_id=project.id,
+                comment_id=project.id, task_id=task.id, project_id=project.id
             )
 
 
@@ -203,18 +208,16 @@ async def test_tasks_service_owner_can_update_assignee(db_sessionmaker):
             UserRegistrationSchema(name="Member", email="member_update_service@example.com", password="secret123")
         )
 
-        project_service = ProjectServices(session)
-        project = await project_service.create_new_project(CreateProjectSchema(name="Update service"), owner.id)
-        await project_service.send_member_invite(member_email=member.email, project_id=project.id)
+        project = await ProjectServices(session).create_new_project(
+            CreateProjectSchema(name="Update service"), owner.id, connection_id=None
+        )
+        await _add_member(session, project.id, member)
 
         tasks_service = TasksService(session)
         task = await tasks_service.create_task(
             project_id=project.id,
-            task=CreateTaskSchema(
-                title="Task",
-                description="Desc",
-                assignee_email=owner.email,
-            ),
+            task=CreateTaskSchema(title="Task", description="Desc", assignee_email=owner.email),
+            connection_id=None,
         )
 
         await tasks_service.update_task(
@@ -222,6 +225,7 @@ async def test_tasks_service_owner_can_update_assignee(db_sessionmaker):
             project_id=project.id,
             task_id=task.id,
             new_task=UpdateTaskSchema(assignee_email=member.email),
+            connection_id=None,
         )
         updated_task = await tasks_service.get_and_check_task_in_this_project(task.id, project.id)
         assert updated_task.assignee_id == member.id
