@@ -8,16 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.api.dependencies import CheckUserPerms, get_current_user, get_session
 from src.api.schemas.tasks_schemas import UpdateTaskSchema, CreateTaskSchema, TaskInfoSchema, \
     TaskInfoSchemaWithOwnerEmail
+from src.docs.task import TaskDocumentation
 from src.services.tasks_services import TasksService
 
 router = APIRouter(prefix="/projects/{project_id}/tasks", tags=["tasks"])
 
-@router.post("", 
-             summary="Создать новую таску",
-             responses={
-                401: {"description": "Пользователь не авторизован"},
-                404: {"description": "Исполняющий задание не найден в этом проекте"}
-            })
+@router.post("", **TaskDocumentation.create_task)
 async def create_task(project_id: UUID,
                       task: CreateTaskSchema,
                       session: AsyncSession = Depends(get_session),
@@ -29,12 +25,7 @@ async def create_task(project_id: UUID,
     return task
 
 @router.get("", 
-            summary="Получить все таски в проекте",
-            responses={
-                401: {"description": "Пользователь не авторизован"},
-                403: {"description": "Пользователь не является участником проекта"},
-                404: {"description": "Проект не был найден"}
-            })
+            **TaskDocumentation.get_all_tasks_in_project)
 async def get_all_tasks_in_project(project_id: UUID,
                             session: AsyncSession = Depends(get_session),
                             _: None = Depends(CheckUserPerms(["member","owner"]))) -> List[TaskInfoSchema]:
@@ -43,11 +34,7 @@ async def get_all_tasks_in_project(project_id: UUID,
     tasks = await task_serv.get_tasks_by_project_id(project_id=project_id)
     return tasks
 
-@router.get("/{task_id}",
-            summary="Получить одну конкретную таску",
-            responses={
-                404: {"description": "Задача не была найдена"},
-            })
+@router.get("/{task_id}", **TaskDocumentation.get_task)
 async def get_task(project_id: UUID,
                    task_id: UUID,
                    session: AsyncSession = Depends(get_session),
@@ -57,13 +44,7 @@ async def get_task(project_id: UUID,
     task = await task_serv.get_task_in_project_with_owner(task_id=task_id, project_id=project_id)
     return task
 
-@router.delete("/{task_id}",
-               summary="Удалить таску",
-               responses={
-                    401: {"description": "Пользователь не авторизован"},
-                    403: {"description": "Пользователь не является создателем проекта"},
-                    404: {"description": "Задача не была найдена"}
-                })
+@router.delete("/{task_id}", **TaskDocumentation.delete_task)
 async def delete_task(
         project_id: UUID,
         task_id: UUID,
@@ -77,12 +58,7 @@ async def delete_task(
 
     return {"success": True}
 
-@router.patch("/{task_id}", summary="Обновить данные в таске",
-            responses={
-                401: {"description": "Пользователь не авторизован"},
-                403: {"description": "Пользователь не является владельцем проекта"},
-                404: {"description": "Задача не была найдена | Пользователь не был найден"}
-            })
+@router.patch("/{task_id}", **TaskDocumentation.update_task,)
 async def update_task(project_id: UUID,
                       task_id: UUID,
                       new_task: UpdateTaskSchema,
