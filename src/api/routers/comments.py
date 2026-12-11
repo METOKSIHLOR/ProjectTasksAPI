@@ -4,15 +4,12 @@ from fastapi import APIRouter, Depends, Header
 from uuid import UUID
 from src.api.dependencies import CheckUserPerms, get_current_user, get_session
 from src.api.schemas.comments_schemas import CommentInfoSchema, CommentUpdateSchema, CreateCommentSchema
+from src.docs.comment import CommentsDocumentation
 from src.services.comments_services import CommentsServices
 
 router = APIRouter(tags=['comments'], prefix='/projects/{project_id}/tasks/{task_id}')
 
-@router.post("/comments", summary="Создать комментарий",
-            responses={
-                401: {"description": "Пользователь не авторизован"},
-                404: {"description": "Задача не была найдена"}
-            })
+@router.post("/comments", **CommentsDocumentation.create_comment_in_task)
 async def create_comment_in_task(project_id: UUID,
                          task_id: UUID,
                          comment: CreateCommentSchema,
@@ -24,12 +21,7 @@ async def create_comment_in_task(project_id: UUID,
     comment = await comm_service.create_comment(project_id=project_id, task_id=task_id, author_id=user_id, comment=comment, connection_id=x_connection_id)
     return comment
 
-@router.get("/comments", summary="Получить комментарии задачи",
-            responses={
-                401: {"description": "Пользователь не авторизован"},
-                403: {"description": "Пользователь не является участником проекта"},
-                404: {"description": "Задача не была найдена"},
-            })
+@router.get("/comments", **CommentsDocumentation.get_all_comments_in_task,)
 async def get_all_comments_in_task(project_id: UUID,
                        task_id: UUID,
                        session = Depends(get_session),
@@ -39,12 +31,7 @@ async def get_all_comments_in_task(project_id: UUID,
     comments = await service.get_comments(project_id=project_id, task_id=task_id)
     return comments
 
-@router.patch("/comments/{comment_id}", summary="Обновить комментарий",
-            responses={
-                401: {"description": "Пользователь не авторизован"},
-                403: {"description": "Пользователь не является автором комментария"},
-                404: {"description": "Комментарий не был найден | Задача не была найдена"},
-            })
+@router.patch("/comments/{comment_id}", **CommentsDocumentation.update_comment)
 async def update_comment(project_id: UUID,
                           task_id: UUID,
                           comment_id: UUID,
@@ -56,12 +43,7 @@ async def update_comment(project_id: UUID,
     await service.update_comment(project_id=project_id, user_id=user_id, text=update.text, comment_id=comment_id, task_id=task_id)
     return {"success": True}
 
-@router.delete("/comments/{comment_id}", summary="Удалить комментарий из таски",
-            responses={
-                401: {"description": "Пользователь не авторизован"},
-                403: {"description": "Пользователь не является автором комментария"},
-                404: {"description": "Комментарий не был найден | Задача не была найдена"},
-            })
+@router.delete("/comments/{comment_id}", **CommentsDocumentation.delete_comment,)
 async def delete_comment(project_id: UUID,
                           task_id: UUID,
                           comment_id: UUID,
