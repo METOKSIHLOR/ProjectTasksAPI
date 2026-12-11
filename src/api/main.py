@@ -11,6 +11,8 @@ from src.api.routers.tasks import router as tasks_router
 from src.api.routers.projects import router as projects_router
 from src.api.routers.comments import router as comments_router
 from src.api.websockets.endpoints import router as websockets_router
+from src.docs.main_api import MainApiDocumentation
+
 
 async def lifespan(app: FastAPI):
     """жизненный цикл фастапи. При старте приложения открываем бд, при остановке закрываем"""
@@ -22,35 +24,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan,
               title="Tasks Management API",
-              description=
-              """
-API для управления проектами, задачами и комментариями с cookie-based авторизацией.
-
-## Основные сущности
-- Пользователи
-- Проекты
-- Задачи
-- Комментарии
-
-## Что умеет API
-- Регистрация/аутентификация/обновление данных пользователя
-- Создание/обновление/удаление проектов
-- Управление участниками проекта (owner/member)
-- Создание и ведение задач внутри проекта
-- Комментирование задач
-
-## Авторизация
-- Логин создает HttpOnly cookie `session_id`
-- Защищенные ручки требуют валидную сессию
-- Логаут удаляет сессию и cookie
-
-## Типовые коды ответов
-- `200` — успешная операция
-- `401` — пользователь не авторизован
-- `403` — недостаточно прав
-- `404` — сущность не найдена
-- `409` — конфликт данных
-              """,
+              **MainApiDocumentation.main_description,
               version="1.0.0")
 
 app.add_middleware(
