@@ -6,16 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.api.dependencies import CheckUserPerms, get_current_user, get_session
 from src.api.schemas.project_schemas import CreateProjectSchema, UpdateProjectSchema, ProjectSchemaWithMembers, \
     ProjectMemberIdSchema, ProjectResponseSchema, ProjectSchemaWithId
+from src.docs.project import ProjectDocumentation
 from src.services.project_services import ProjectServices
 from src.services.user_services import UserServices
 from uuid import UUID
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
-@router.post("", response_model=ProjectSchemaWithId, summary="Создать проект",
-            responses={
-                401: {"description": "Пользователь не авторизован"},
-            })
+@router.post("", response_model=ProjectSchemaWithId, **ProjectDocumentation.create_project)
 async def create_project(project: CreateProjectSchema,
                          session: AsyncSession = Depends(get_session),
                          x_connection_id: str | None = Header(None),
@@ -25,11 +23,7 @@ async def create_project(project: CreateProjectSchema,
     project = await services.create_new_project(project, user_id, connection_id=x_connection_id)
     return project
 
-@router.delete("/{project_id}", summary="Удалить проект",
-            responses={
-                401: {"description": "Пользователь не авторизован"},
-                403: {"description": "Пользователь не является владельцем проекта"},
-            })
+@router.delete("/{project_id}", **ProjectDocumentation.delete_project)
 async def delete_project(project_id: UUID,
                          session: AsyncSession = Depends(get_session),
                          x_connection_id: str | None = Header(None),
@@ -39,24 +33,14 @@ async def delete_project(project_id: UUID,
     await services.delete_project(project_id, connection_id=x_connection_id)
     return {"success": True}
 
-@router.get("",
-            summary="Получить все проекты пользователя", 
-            response_model=List[ProjectResponseSchema],
-            responses={
-                401: {"description": "Пользователь не авторизован"},
-            })
+@router.get("", **ProjectDocumentation.get_all_user_projects)
 async def get_all_user_projects(user_id = Depends(get_current_user), session = Depends(get_session)):
     """Получение всех проектов конкретного пользователя по его айди, полученному из куков"""
     service = UserServices(session)
     projects = await service.get_user_projects(user_id)
     return projects
 
-@router.get("/{project_id}", summary="Получить данные о проекте",
-            responses={
-                401: {"description": "Пользователь не авторизован"},
-                403: {"description": "Пользователь не является участником проекта"},
-                404: {"description": "Проект не был найден"}
-            })
+@router.get("/{project_id}", **ProjectDocumentation.get_project_details)
 async def get_project_details(project_id: UUID,
                               session: AsyncSession = Depends(get_session),
                               _: None = Depends(CheckUserPerms(["member", "owner"]))) -> ProjectSchemaWithMembers:
@@ -68,12 +52,7 @@ async def get_project_details(project_id: UUID,
 
     return project
 
-@router.patch("/{project_id}", summary="Обновить название проекта",
-            responses={
-                401: {"description": "Пользователь не авторизован"},
-                403: {"description": "Пользователь не является владельцем проекта"},
-                404: {"description": "Проект не был найден"}
-            })
+@router.patch("/{project_id}", **ProjectDocumentation.update_project_name)
 async def update_project_name(project_id: UUID,
                                  update: UpdateProjectSchema,
                                  session = Depends(get_session),
@@ -86,13 +65,7 @@ async def update_project_name(project_id: UUID,
     return {"success": True}
 
 
-@router.post("/{project_id}/members", summary="Отправить участнику приглашение в проект",
-            responses={
-                401: {"description": "Пользователь не авторизован"},
-                403: {"description": "Пользователь не является владельцем проекта"},
-                404: {"description": "Проект не был найден | Пользователь не был найден"},
-                409: {"description": "Участник уже находится в проекте | Участник уже был приглашен"}
-            })
+@router.post("/{project_id}/members", **ProjectDocumentation.add_member_invite)
 async def add_member_invite(project_id: UUID, member: ProjectMemberIdSchema,
                              session: AsyncSession = Depends(get_session),
                              x_connection_id: str | None = Header(None),
@@ -104,12 +77,7 @@ async def add_member_invite(project_id: UUID, member: ProjectMemberIdSchema,
 
     return {"success": True}
 
-@router.delete("/{project_id}/members", summary="Удалить участника",
-            responses={
-                401: {"description": "Пользователь не авторизован"},
-                403: {"description": "Пользователь не является владельцем проекта | Попытка удалить себя же"},
-                404: {"description": "Проект не был найден | Участник не был найден"},
-            })
+@router.delete("/{project_id}/members", **ProjectDocumentation.remove_project_member)
 async def remove_project_member(project_id: UUID,
                                 member: ProjectMemberIdSchema,
                                 session: AsyncSession = Depends(get_session),
